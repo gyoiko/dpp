@@ -11,6 +11,7 @@ export interface DppPage {
   photoData: string | null;
   compositionNotes: string | null;
   visibleCertifications: string | null;
+  customFields?: string | null;
   status: DppPageStatus;
   publishedAt: string | null;
   createdAt: string;

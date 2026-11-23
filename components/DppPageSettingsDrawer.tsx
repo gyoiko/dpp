@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ChangeEvent } from "react";
-import { ExternalLink, ImagePlus, Loader2, Trash2, X } from "lucide-react";
+import { ExternalLink, ImagePlus, Loader2, RefreshCw, Trash2, X } from "lucide-react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DppQrCode from "@/components/DppQrCode";
 import { useDialogA11y } from "@/components/useDialogA11y";
@@ -71,10 +71,17 @@ export default function DppPageSettingsDrawer({
   const [styleName, setStyleName] = useState("");
   const [photoData, setPhotoData] = useState<string | null>(null);
   const [photoLoading, setPhotoLoading] = useState(false);
+  const [cadPhotoLoading, setCadPhotoLoading] = useState(false);
   const [fibres, setFibres] = useState<TraceabilityFibre[]>([]);
   const [compositionNotes, setCompositionNotes] = useState<Record<string, string>>({});
   const [visibleCertifications, setVisibleCertifications] = useState<string[]>(DPP_CERTIFICATION_IDS);
   const [status, setStatus] = useState<DppPageStatus>("draft");
+  const [customPassportId, setCustomPassportId] = useState("");
+  const [customPoNumber, setCustomPoNumber] = useState("");
+  const [customFabricRef, setCustomFabricRef] = useState("");
+  const [customMaterialId, setCustomMaterialId] = useState("");
+  const [customFiberComposition, setCustomFiberComposition] = useState("");
+  const [customTraceabilityScope, setCustomTraceabilityScope] = useState("");
   const [traceabilityAvailable, setTraceabilityAvailable] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -122,27 +129,66 @@ export default function DppPageSettingsDrawer({
         setTraceabilityAvailable(Boolean(record));
         setFibres(record?.fibres ?? []);
 
+        let initialPhoto = payload.page?.photoData ?? null;
+        let isCadAutoLoaded = false;
+
+        if (!initialPhoto) {
+          try {
+            const cadResponse = await fetch(`/api/dpp/cad-photo/${encodeURIComponent(milRef)}`);
+            if (cadResponse.ok) {
+              const cadResult = (await cadResponse.json()) as { found?: boolean; photoData?: string };
+              if (cadResult.found && cadResult.photoData) {
+                initialPhoto = cadResult.photoData;
+                isCadAutoLoaded = true;
+              }
+            }
+          } catch {
+            // Silently ignore if CAD photo service is unreachable
+          }
+        }
+
         if (payload.page) {
           setTitle(payload.page.title || defaultTitle);
           setIntro(payload.page.intro);
           setStyleName(payload.page.styleName ?? "");
-          setPhotoData(payload.page.photoData ?? null);
+          setPhotoData(initialPhoto);
           setCompositionNotes(parseCompositionNotes(payload.page.compositionNotes));
           setVisibleCertifications(
             parseVisibleCertifications(payload.page.visibleCertifications) ?? DPP_CERTIFICATION_IDS,
           );
           setStatus(payload.page.status);
+          if (payload.page.customFields) {
+            try {
+              const cf = typeof payload.page.customFields === "string" 
+                ? JSON.parse(payload.page.customFields) 
+                : payload.page.customFields;
+              setCustomPassportId(cf.passportId ?? "");
+              setCustomPoNumber(cf.poNumber ?? "");
+              setCustomFabricRef(cf.fabricRef ?? "");
+              setCustomMaterialId(cf.materialId ?? "");
+              setCustomFiberComposition(cf.fiberComposition ?? "");
+              setCustomTraceabilityScope(cf.traceabilityScope ?? "");
+            } catch {
+              // ignore json parse error
+            }
+          }
           setSavedPage(payload.page);
         } else {
           setTitle(defaultTitle);
           setIntro("");
           setStyleName("");
-          setPhotoData(null);
+          setPhotoData(initialPhoto);
           setCompositionNotes({});
           setVisibleCertifications(DPP_CERTIFICATION_IDS);
           setStatus("draft");
+          setCustomPassportId("");
+          setCustomPoNumber("");
+          setCustomFabricRef("");
+          setCustomMaterialId("");
+          setCustomFiberComposition("");
+          setCustomTraceabilityScope("");
         }
-        setDirty(false);
+        setDirty(isCadAutoLoaded);
       } catch (loadError) {
         if (active) {
           setError(loadError instanceof Error ? loadError.message : "Failed to load the DPP page.");
@@ -178,6 +224,14 @@ export default function DppPageSettingsDrawer({
           photoData,
           compositionNotes,
           visibleCertifications,
+          customFields: {
+            passportId: customPassportId.trim() || undefined,
+            poNumber: customPoNumber.trim() || undefined,
+            fabricRef: customFabricRef.trim() || undefined,
+            materialId: customMaterialId.trim() || undefined,
+            fiberComposition: customFiberComposition.trim() || undefined,
+            traceabilityScope: customTraceabilityScope.trim() || undefined,
+          },
         }),
       });
 
@@ -227,6 +281,32 @@ export default function DppPageSettingsDrawer({
       setError(photoError instanceof Error ? photoError.message : "Failed to process the photo.");
     } finally {
       setPhotoLoading(false);
+    }
+  }
+
+  async function handleFetchCadPhoto() {
+    setCadPhotoLoading(true);
+    setError(null);
+
+    try {
+      const response = await fetch(`/api/dpp/cad-photo/${encodeURIComponent(milRef)}`);
+      const result = (await response.json()) as { found?: boolean; photoData?: string; error?: string };
+
+      if (!response.ok) {
+        throw new Error(result.error ?? "Failed to fetch CAD photo.");
+      }
+
+      if (result.found && result.photoData) {
+        setPhotoData(result.photoData);
+        setDirty(true);
+        onNotify("Fabric appearance photo fetched from CAD database.");
+      } else {
+        onNotify("No CAD fabric appearance photo found for this MilRef.");
+      }
+    } catch (cadErr) {
+      setError(cadErr instanceof Error ? cadErr.message : "Failed to fetch photo from CAD.");
+    } finally {
+      setCadPhotoLoading(false);
     }
   }
 
@@ -299,7 +379,7 @@ export default function DppPageSettingsDrawer({
 
               <div>
                 <label htmlFor="page-intro" className="mb-1.5 block text-xs font-bold text-ink">
-                  Intro
+                  Intro (Optional)
                 </label>
                 <textarea
                   id="page-intro"
@@ -308,10 +388,116 @@ export default function DppPageSettingsDrawer({
                     setIntro(event.target.value);
                     setDirty(true);
                   }}
-                  rows={4}
-                  placeholder="Short introduction shown on the public DPP page"
+                  rows={2}
+                  placeholder="Optional brief introduction shown above passport metadata"
                   className="w-full rounded-lg border border-[#d8dfcf] bg-white px-3 py-2 text-base font-medium outline-none transition focus:border-forest focus:ring-4 focus:ring-[#174f3a]/10 sm:text-sm"
                 />
+              </div>
+
+              {/* Individual Custom Passport Fields */}
+              <div className="rounded-xl border border-[#e2e7d8] bg-[#f8faf5] p-3.5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-forest">Passport Metadata Fields</span>
+                  <span className="text-[10px] text-muted">Leave empty to use ERP defaults</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="custom-passport-id" className="mb-1 block text-[11px] font-bold text-ink">
+                      Passport ID / Code
+                    </label>
+                    <input
+                      id="custom-passport-id"
+                      value={customPassportId}
+                      onChange={(e) => {
+                        setCustomPassportId(e.target.value);
+                        setDirty(true);
+                      }}
+                      placeholder={milRef.split("-")[0] || milRef}
+                      className={fieldClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="custom-po-number" className="mb-1 block text-[11px] font-bold text-ink">
+                      GTI PO
+                    </label>
+                    <input
+                      id="custom-po-number"
+                      value={customPoNumber}
+                      onChange={(e) => {
+                        setCustomPoNumber(e.target.value);
+                        setDirty(true);
+                      }}
+                      placeholder="e.g. GTI4D20260430-01"
+                      className={fieldClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="custom-fabric-ref" className="mb-1 block text-[11px] font-bold text-ink">
+                      Fabric / Batch Ref
+                    </label>
+                    <input
+                      id="custom-fabric-ref"
+                      value={customFabricRef}
+                      onChange={(e) => {
+                        setCustomFabricRef(e.target.value);
+                        setDirty(true);
+                      }}
+                      placeholder="e.g. 1569W-FB210260000587"
+                      className={fieldClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="custom-material-id" className="mb-1 block text-[11px] font-bold text-ink">
+                      Material ID
+                    </label>
+                    <input
+                      id="custom-material-id"
+                      value={customMaterialId}
+                      onChange={(e) => {
+                        setCustomMaterialId(e.target.value);
+                        setDirty(true);
+                      }}
+                      placeholder="e.g. 1000103424"
+                      className={fieldClass}
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label htmlFor="custom-fiber" className="mb-1 block text-[11px] font-bold text-ink">
+                      Fiber Composition
+                    </label>
+                    <input
+                      id="custom-fiber"
+                      value={customFiberComposition}
+                      onChange={(e) => {
+                        setCustomFiberComposition(e.target.value);
+                        setDirty(true);
+                      }}
+                      placeholder="e.g. Cotton 55%, Linen 45%"
+                      className={fieldClass}
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label htmlFor="custom-scope" className="mb-1 block text-[11px] font-bold text-ink">
+                      Traceability Scope Text
+                    </label>
+                    <input
+                      id="custom-scope"
+                      value={customTraceabilityScope}
+                      onChange={(e) => {
+                        setCustomTraceabilityScope(e.target.value);
+                        setDirty(true);
+                      }}
+                      placeholder="e.g. Traced across 1 verified supply-chain facilities"
+                      className={fieldClass}
+                    />
+                  </div>
+                </div>
               </div>
 
               <div>
@@ -345,6 +531,16 @@ export default function DppPageSettingsDrawer({
                       onChange={handlePhotoChange}
                       className="sr-only"
                     />
+                    <button
+                      type="button"
+                      onClick={handleFetchCadPhoto}
+                      disabled={cadPhotoLoading || photoLoading}
+                      title="Fetch product fabric appearance photo directly from CAD database"
+                      className="inline-flex h-11 items-center sm:h-9 gap-1.5 rounded-lg border border-[#3b7c62] bg-[#f0f6f2] px-3 text-xs sm:text-[11px] font-extrabold text-forest transition hover:bg-[#e2ede6] disabled:opacity-60"
+                    >
+                      {cadPhotoLoading ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
+                      Fetch from CAD
+                    </button>
                     {photoData && (
                       <button
                         type="button"

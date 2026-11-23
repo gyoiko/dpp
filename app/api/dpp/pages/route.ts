@@ -137,6 +137,12 @@ export async function POST(request: Request) {
     const intro = text(payload.intro);
     const styleName = text(payload.styleName) || null;
     const photoData = text(payload.photoData) || null;
+    let customFields: string | null = null;
+    if (payload.customFields) {
+      customFields = typeof payload.customFields === "string" 
+        ? payload.customFields.trim() 
+        : JSON.stringify(payload.customFields);
+    }
     let compositionNotes: string | null;
     let visibleCertifications: string | null;
 
@@ -251,6 +257,7 @@ export async function POST(request: Request) {
         intro,
         styleName,
         photoData,
+        customFields,
         compositionNotes,
         visibleCertifications,
         status: status as DppPageStatus,
@@ -263,6 +270,7 @@ export async function POST(request: Request) {
           intro,
           styleName,
           photoData,
+          customFields,
           compositionNotes,
           visibleCertifications,
           status: status as DppPageStatus,

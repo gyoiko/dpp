@@ -4,6 +4,7 @@ import { getDbConfig } from "./dbConfig";
 let poolPromise: Promise<sql.ConnectionPool> | null = null;
 let tracePoolPromise: Promise<sql.ConnectionPool> | null = null;
 let gtiPoolPromise: Promise<sql.ConnectionPool> | null = null;
+let cadPoolPromise: Promise<sql.ConnectionPool> | null = null;
 
 function createPool(database?: string): Promise<sql.ConnectionPool> {
   return new sql.ConnectionPool(getDbConfig(database)).connect();
@@ -46,11 +47,25 @@ export function getGtiPool(): Promise<sql.ConnectionPool> {
   return gtiPoolPromise;
 }
 
+export function getCadPool(): Promise<sql.ConnectionPool> {
+  if (!cadPoolPromise) {
+    const database = process.env.CAD_DB_NAME ?? "cadpic-2010";
+
+    cadPoolPromise = createPool(database).catch((error: unknown) => {
+      cadPoolPromise = null;
+      throw error;
+    });
+  }
+
+  return cadPoolPromise;
+}
+
 export async function closePool(): Promise<void> {
-  const pending = [poolPromise, tracePoolPromise, gtiPoolPromise];
+  const pending = [poolPromise, tracePoolPromise, gtiPoolPromise, cadPoolPromise];
   poolPromise = null;
   tracePoolPromise = null;
   gtiPoolPromise = null;
+  cadPoolPromise = null;
 
   for (const promise of pending) {
     if (!promise) {

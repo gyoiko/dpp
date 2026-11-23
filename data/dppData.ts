@@ -114,6 +114,14 @@ export type DppProduct = {
   photo?: string;
   color: string;
   passportId: string;
+  customFields?: {
+    passportId?: string;
+    poNumber?: string;
+    fabricRef?: string;
+    materialId?: string;
+    fiberComposition?: string;
+    traceabilityScope?: string;
+  };
   lastUpdated: string;
   composition: { percentage: number; material: string; note: string }[];
   certifications: DppCertification[];

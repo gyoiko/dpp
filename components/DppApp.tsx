@@ -136,6 +136,34 @@ function StageCard({ stage, index, open, onToggle }: { stage: DppStage; index: n
   );
 }
 
+function parsePassportDisplay(passportId: string): string {
+  // If format is like B08648-1-YN2607130041 or B08648--YN2607130041 or B08648-YN...
+  // Return just the primary code (e.g. B08648)
+  const cleaned = passportId.trim();
+  const match = cleaned.match(/^([A-Za-z0-9_]+)/);
+  return match ? match[1] : cleaned;
+}
+
+function parsePoDetails(poString: string | null | undefined): { poNumber: string; fabricRef: string | null } {
+  if (!poString || poString === "—") {
+    return { poNumber: "—", fabricRef: null };
+  }
+
+  // Common patterns: "GTI4D20260430-01 1569W-FB210260000587", "GTI4D20260430-01/1569W-FB210260000587"
+  const tokens = poString.trim().split(/[\s/]+/);
+  if (tokens.length >= 2) {
+    return {
+      poNumber: tokens[0],
+      fabricRef: tokens.slice(1).join(" "),
+    };
+  }
+
+  return {
+    poNumber: poString.trim(),
+    fabricRef: null,
+  };
+}
+
 function JourneyTab({
   product,
   openStages,
@@ -149,16 +177,65 @@ function JourneyTab({
   heading?: string;
   intro?: string;
 }) {
+  const displayPassportId = product.customFields?.passportId?.trim() || parsePassportDisplay(product.passportId);
+  const parsedPo = parsePoDetails(product.po);
+  const poNumber = product.customFields?.poNumber?.trim() || parsedPo.poNumber;
+  const fabricRef = product.customFields?.fabricRef?.trim() || parsedPo.fabricRef;
+  const materialId = product.customFields?.materialId?.trim() || product.material;
+  const fiberComposition = product.customFields?.fiberComposition?.trim() || product.fiber;
+  const traceabilityScope = product.customFields?.traceabilityScope?.trim() || `Traced across ${product.source.actors} verified supply-chain facilities`;
+
   return (
     <div className="tab-content">
       <header className="section-intro">
         <span className="eyebrow">FOLLOW THE MAKING</span>
         <h1>{heading || "From fibre to finished piece."}</h1>
-        <p>Digital Product Passport · {product.passportId}</p>
-        <p>
-          {intro ||
-            `${product.fiber} · material ${product.material} · GTI PO ${product.po}. Traced across ${product.source.actors} verified supply-chain facilities.`}
-        </p>
+        
+        {intro && (
+          <p className="section-intro-desc" style={{ marginBottom: "12px" }}>
+            {intro}
+          </p>
+        )}
+
+        <div className="passport-meta-list" aria-label="Product passport details">
+          <div className="meta-field">
+            <span className="meta-field-label">Digital Product Passport</span>
+            <span className="meta-field-value">{displayPassportId}</span>
+          </div>
+
+          {poNumber && poNumber !== "—" && (
+            <div className="meta-field">
+              <span className="meta-field-label">GTI PO</span>
+              <span className="meta-field-value">{poNumber}</span>
+            </div>
+          )}
+
+          {fabricRef && (
+            <div className="meta-field">
+              <span className="meta-field-label">Fabric / Batch Ref</span>
+              <span className="meta-field-value">{fabricRef}</span>
+            </div>
+          )}
+
+          {materialId && materialId !== "—" && (
+            <div className="meta-field">
+              <span className="meta-field-label">Material ID</span>
+              <span className="meta-field-value">{materialId}</span>
+            </div>
+          )}
+
+          {fiberComposition && fiberComposition !== "Not documented" && (
+            <div className="meta-field">
+              <span className="meta-field-label">Fiber Composition</span>
+              <span className="meta-field-value">{fiberComposition}</span>
+            </div>
+          )}
+
+          <div className="meta-field meta-field-full">
+            <span className="meta-field-label">Traceability Scope</span>
+            <span className="meta-field-value">{traceabilityScope}</span>
+          </div>
+        </div>
       </header>
       <div className="section-label"><span>Steps &amp; processes</span><span>{product.stages.length}</span></div>
       <div className="timeline">
@@ -189,16 +266,27 @@ function CompositionRow({ item }: { item: DppProduct["composition"][number] }) {
   );
 }
 
+function ProductHero({ product }: { product: DppProduct }) {
+  return (
+    <div className="product-visual-hero">
+      {product.photo ? (
+        <img
+          className="product-photo-hero"
+          src={product.photo}
+          alt={product.name}
+          loading="eager"
+          decoding="sync"
+        />
+      ) : (
+        <div className="shirt-art"><span /><i /><b /></div>
+      )}
+    </div>
+  );
+}
+
 function ProductTab({ product }: { product: DppProduct }) {
   return (
     <div className="tab-content product-tab">
-      <div className={`product-visual${product.photo ? " has-photo" : ""}`}>
-        {product.photo ? (
-          <img className="product-photo" src={product.photo} alt={product.name} />
-        ) : (
-          <div className="shirt-art"><span /><i /><b /></div>
-        )}
-      </div>
       <header className="section-intro product-heading">
         <span className="eyebrow">PRODUCT PROFILE</span>
         <h1>{product.name}</h1>
@@ -299,16 +387,23 @@ export default function DppApp({
         <header className="topbar">
           <BrandMark />
         </header>
-        {tab === "journey" && <TrackMap stages={mapStages} activeId={activeStageId} onSelect={selectStageFromMap} />}
+        <div style={{ display: tab === "journey" ? "block" : "none" }}>
+          <TrackMap stages={mapStages} activeId={activeStageId} onSelect={selectStageFromMap} />
+        </div>
+        <div style={{ display: tab === "product" ? "block" : "none" }}>
+          <ProductHero product={product} />
+        </div>
         <Navigation tab={tab} setTab={setTab} />
         <div className="content-panel">
-          {tab === "journey" ? (
+          <div style={{ display: tab === "journey" ? "block" : "none" }}>
             <JourneyTab product={product} openStages={openStages} selectStage={selectStage} heading={heading} intro={intro} />
-          ) : tab === "product" ? (
+          </div>
+          <div style={{ display: tab === "product" ? "block" : "none" }}>
             <ProductTab product={product} />
-          ) : (
+          </div>
+          <div style={{ display: tab === "badges" ? "block" : "none" }}>
             <BadgesTab certifications={product.certifications} />
-          )}
+          </div>
         </div>
         <footer>
           <BrandMark />

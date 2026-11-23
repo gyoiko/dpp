@@ -51,6 +51,7 @@ export default defineConfig(async () => {
       proxy: {
         "/api/dpp/supply-chain": { target: "http://localhost:4000", changeOrigin: true },
         "/api/dpp/traceability": { target: "http://localhost:4000", changeOrigin: true },
+        "/api/dpp/cad-photo": { target: "http://localhost:4000", changeOrigin: true },
         "/api/health": { target: "http://localhost:4000", changeOrigin: true },
       },
     },

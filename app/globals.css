@@ -122,6 +122,11 @@ button { font-family:inherit; }
 .eyebrow { color:var(--muted); font-size:10px; font-weight:800; letter-spacing:.15em; }
 .section-intro h1,.detail-view h1 { margin:8px 0 10px; font:700 clamp(28px,8vw,38px)/1.06 var(--font-manrope),sans-serif; letter-spacing:-.045em; }
 .section-intro p,.detail-view .lead { margin:0; color:var(--muted); font-size:13px; line-height:1.65; }
+.passport-meta-list { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px 18px; margin-top:18px; margin-bottom:8px; padding-top:14px; border-top:1px solid #e6eae0; }
+.meta-field { display:flex; flex-direction:column; gap:4px; }
+.meta-field-full { grid-column:span 2; }
+.meta-field-label { font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); line-height:1.2; }
+.meta-field-value { font-size:13px; font-weight:400; color:var(--ink); font-family:var(--font-manrope),sans-serif; word-break:break-word; line-height:1.4; }
 .section-label { display:flex; justify-content:space-between; align-items:center; padding-bottom:12px; border-bottom:1px solid #dfe3da; font:700 12px var(--font-manrope),sans-serif; }
 .section-label span:last-child { color:var(--muted); font-size:11px; }
 .timeline { position:relative; }
@@ -166,6 +171,8 @@ dt { color:var(--muted); font-size:9px; } dd { margin:5px 0 0; font-size:10px; f
 .transparency-note svg,.care-card svg,.evidence-box svg { flex:0 0 auto; color:var(--lime); }
 .transparency-note strong,.care-card strong,.evidence-box strong { font:700 12px var(--font-manrope),sans-serif; }.transparency-note p,.care-card p,.evidence-box p { margin:4px 0 0; opacity:.75; font-size:10px; line-height:1.5; }
 .product-visual { height:250px; margin:-32px -22px 29px; background:#e7e9dc; display:grid; place-items:center; position:relative; overflow:hidden; }
+.product-visual-hero { height:310px; width:100%; background:#e7e9dc; display:grid; place-items:center; position:relative; overflow:hidden; }
+.product-photo-hero { width:100%; height:100%; object-fit:cover; display:block; }
 .product-visual::before { content:""; position:absolute; width:230px; height:230px; border:1px solid #c8cebc; border-radius:50%; }
 .product-visual>p { position:absolute; right:19px; bottom:14px; margin:0; font:800 9px var(--font-manrope),sans-serif; letter-spacing:.12em; }
 .product-photo { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:1; }

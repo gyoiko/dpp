@@ -22,6 +22,27 @@ export function encryptGtiPassword(password: string): string {
   return Buffer.concat(blocks).toString("hex").toUpperCase();
 }
 
+export function decryptGtiPassword(hex: string): string {
+  const cleanHex = hex.trim();
+  if (cleanHex.length === 0 || cleanHex.length % 2 !== 0) {
+    return cleanHex;
+  }
+
+  try {
+    const data = Buffer.from(cleanHex, "hex");
+    const blocks: Buffer[] = [];
+
+    for (let offset = 0; offset < data.length; offset += BLOCK_SIZE) {
+      const decipher = DES.DES.create({ type: "decrypt", key: GTI_DES_KEY, padding: false });
+      blocks.push(Buffer.from(decipher.update(data.subarray(offset, offset + BLOCK_SIZE))));
+    }
+
+    return Buffer.concat(blocks).toString("utf8").replace(/\0+$/, "").trim();
+  } catch {
+    return cleanHex;
+  }
+}
+
 export function gtiPasswordMatches(password: string, stored: string, encrypted: boolean): boolean {
   const target = stored.trim();
 

@@ -494,12 +494,29 @@ export function buildTraceabilityProduct(
   const lastActor = allActors.at(-1);
   const firstCountry = allActors.find((actor) => actor.country && actor.country !== "—")?.country ?? "—";
 
+  let customFields: {
+    passportId?: string;
+    poNumber?: string;
+    fabricRef?: string;
+    materialId?: string;
+    fiberComposition?: string;
+    traceabilityScope?: string;
+  } | undefined = undefined;
+
+  if (page.customFields) {
+    try {
+      customFields = typeof page.customFields === "string" ? JSON.parse(page.customFields) : page.customFields;
+    } catch {
+      // ignore parsing error
+    }
+  }
+
   return {
     id: page.milRef,
-    material: record.header?.materialReference ?? record.header?.millNo ?? page.milRef,
-    po: record.header?.buyerPo ?? "—",
+    material: customFields?.materialId?.trim() || record.header?.materialReference || record.header?.millNo || page.milRef,
+    po: customFields?.poNumber?.trim() || record.header?.buyerPo || "—",
     style: record.header?.style ?? "—",
-    fiber: fibreText || "Not documented",
+    fiber: customFields?.fiberComposition?.trim() || fibreText || "Not documented",
     orderUnits,
     manufacturer: lastActor?.name ?? "—",
     brand: record.header?.buyer ?? "—",
@@ -512,7 +529,8 @@ export function buildTraceabilityProduct(
     name: page.styleName?.trim() || record.header?.style || page.milRef,
     photo: page.photoData ?? undefined,
     color: record.header?.productForm ?? "—",
-    passportId: page.milRef,
+    passportId: customFields?.passportId?.trim() || page.milRef,
+    customFields,
     lastUpdated: formatDate(page.updatedAt),
     composition: compositions,
     certifications: certificationsFor(page.visibleCertifications),

@@ -86,6 +86,7 @@ export const dppPages = sqliteTable(
     photoData: text("photo_data"),
     compositionNotes: text("composition_notes"),
     visibleCertifications: text("visible_certifications"),
+    customFields: text("custom_fields"),
     status: text("status").notNull().default("draft"),
     publishedAt: text("published_at"),
     createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
