@@ -260,7 +260,6 @@ export default function TrackMap({ stages, activeId, onSelect }: TrackMapProps) 
             })}
           </g>
         </svg>
-        <span className="map-source">Natural Earth world data · Stored locally</span>
       </div>
       <div className="track-map-header">
         <span><i /> DOCUMENTED ROUTE</span>

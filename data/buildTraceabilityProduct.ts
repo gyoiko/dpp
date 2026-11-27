@@ -298,7 +298,10 @@ function buildActor(
     node.processDescription,
     node.branchLabel ? `Consignee ${node.branchLabel}` : null,
     node.inputLot || node.outputLot
-      ? `Quantity RAW Material ${node.inputLot ?? "—"} → Quantity Finish Good ${node.outputLot ?? "—"}`
+      ? `Quantity RAW Material ${node.inputLot ?? "—"}`
+      : null,
+    node.inputLot || node.outputLot
+      ? `Quantity Finish Good ${node.outputLot ?? "—"}`
       : null,
     node.quantity === null ? null : `Quantity PO ${node.quantity.toLocaleString("en-US")} ${node.unit ?? ""}`.trim(),
     node.upstreamSeqNos.length ? `Upstream #${node.upstreamSeqNos.join(", ")}` : null,

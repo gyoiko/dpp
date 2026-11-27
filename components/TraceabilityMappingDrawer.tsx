@@ -99,11 +99,11 @@ export default function TraceabilityMappingDrawer({
 
   const dialogRef = useDialogA11y<HTMLElement>({ open: !previewOpen, onEscape: onClose });
 
-  async function saveDraft() {
+  async function confirmMapping() {
     const mappedNodes = record.nodes.filter((node) => views[node.id]?.stage);
 
     if (mappedNodes.length === 0) {
-      setError("No node with a DPP stage can be saved.");
+      setError("No node with a DPP stage can be confirmed.");
       return;
     }
 
@@ -126,7 +126,6 @@ export default function TraceabilityMappingDrawer({
               stage: view.stage,
               process: view.process,
               notes: view.notes,
-              status: "draft",
             }),
           });
 
@@ -141,7 +140,7 @@ export default function TraceabilityMappingDrawer({
       );
 
       onNotify(
-        `${saved.length} journey node${saved.length === 1 ? "" : "s"} saved. The DPP page can now be published.`,
+        `${saved.length} journey node${saved.length === 1 ? "" : "s"} confirmed. The DPP page can now be published.`,
       );
       onSaved(saved);
     } catch (saveError) {
@@ -169,7 +168,7 @@ export default function TraceabilityMappingDrawer({
               {record.milRef}
             </h2>
             <p className="mt-1 text-xs text-muted">
-              Read-only ERP data. Review the journey nodes, then save the draft to enable publishing this DPP page.
+              Read-only ERP data. Review the journey nodes, then confirm the mapping to enable publishing this DPP page.
             </p>
           </div>
           <button
@@ -213,8 +212,8 @@ export default function TraceabilityMappingDrawer({
                       Quantity RAW Material: {node.inputLot ?? "—"} → Quantity Finish Good: {node.outputLot ?? "—"}
                     </p>
                     {saved && (
-                      <span className="mt-1 inline-flex rounded-full bg-[#f3e8bf] px-2 py-0.5 text-[10px] sm:text-[9px] font-extrabold text-[#725d24]">
-                        {DPP_STAGE_LABELS[saved.stage]} · {saved.status}
+                      <span className="mt-1 inline-flex rounded-full bg-[#d9eedf] px-2 py-0.5 text-[10px] sm:text-[9px] font-extrabold text-[#155b3d]">
+                        {DPP_STAGE_LABELS[saved.stage]} · Mapped
                       </span>
                     )}
                   </div>
@@ -262,7 +261,7 @@ export default function TraceabilityMappingDrawer({
 
         <footer className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-[#dfe3da] bg-paper px-6 py-4">
           <p className="mr-auto text-[10px] sm:text-[9px] leading-4 text-muted">
-            Saving the draft enables the page to be published.
+            Confirming the mapping enables the page to be published.
           </p>
           <button
             type="button"
@@ -282,12 +281,12 @@ export default function TraceabilityMappingDrawer({
           </button>
           <button
             type="button"
-            onClick={() => void saveDraft()}
+            onClick={() => void confirmMapping()}
             disabled={saving}
             className="inline-flex h-11 items-center sm:h-10 gap-2 rounded-lg bg-forest px-4 text-xs font-extrabold text-white transition hover:bg-[#123e2d] disabled:opacity-60"
           >
             {saving && <Loader2 size={14} className="animate-spin" />}
-            Save draft
+            Confirm mapping
           </button>
         </footer>
       </aside>

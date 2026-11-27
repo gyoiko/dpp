@@ -72,6 +72,7 @@ export default function DppPageSettingsDrawer({
   const [photoData, setPhotoData] = useState<string | null>(null);
   const [photoLoading, setPhotoLoading] = useState(false);
   const [cadPhotoLoading, setCadPhotoLoading] = useState(false);
+  const [photoSource, setPhotoSource] = useState<"db" | "ftp" | "">("");
   const [fibres, setFibres] = useState<TraceabilityFibre[]>([]);
   const [compositionNotes, setCompositionNotes] = useState<Record<string, string>>({});
   const [visibleCertifications, setVisibleCertifications] = useState<string[]>(DPP_CERTIFICATION_IDS);
@@ -129,23 +130,7 @@ export default function DppPageSettingsDrawer({
         setTraceabilityAvailable(Boolean(record));
         setFibres(record?.fibres ?? []);
 
-        let initialPhoto = payload.page?.photoData ?? null;
-        let isCadAutoLoaded = false;
-
-        if (!initialPhoto) {
-          try {
-            const cadResponse = await fetch(`/api/dpp/cad-photo/${encodeURIComponent(milRef)}`);
-            if (cadResponse.ok) {
-              const cadResult = (await cadResponse.json()) as { found?: boolean; photoData?: string };
-              if (cadResult.found && cadResult.photoData) {
-                initialPhoto = cadResult.photoData;
-                isCadAutoLoaded = true;
-              }
-            }
-          } catch {
-            // Silently ignore if CAD photo service is unreachable
-          }
-        }
+        const initialPhoto = payload.page?.photoData ?? null;
 
         if (payload.page) {
           setTitle(payload.page.title || defaultTitle);
@@ -188,7 +173,7 @@ export default function DppPageSettingsDrawer({
           setCustomFiberComposition("");
           setCustomTraceabilityScope("");
         }
-        setDirty(isCadAutoLoaded);
+        setDirty(false);
       } catch (loadError) {
         if (active) {
           setError(loadError instanceof Error ? loadError.message : "Failed to load the DPP page.");
@@ -285,26 +270,41 @@ export default function DppPageSettingsDrawer({
   }
 
   async function handleFetchCadPhoto() {
+    if (!photoSource) {
+      setError("Choose a data source first (CAD database or FTP).");
+      return;
+    }
+
     setCadPhotoLoading(true);
     setError(null);
 
     try {
-      const response = await fetch(`/api/dpp/cad-photo/${encodeURIComponent(milRef)}`);
+      const response = await fetch(
+        `/api/dpp/cad-photo/${encodeURIComponent(milRef)}?source=${photoSource}`,
+      );
       const result = (await response.json()) as { found?: boolean; photoData?: string; error?: string };
 
       if (!response.ok) {
-        throw new Error(result.error ?? "Failed to fetch CAD photo.");
+        throw new Error(result.error ?? "Failed to fetch product photo.");
       }
 
       if (result.found && result.photoData) {
         setPhotoData(result.photoData);
         setDirty(true);
-        onNotify("Fabric appearance photo fetched from CAD database.");
+        onNotify(
+          photoSource === "ftp"
+            ? "Fabric appearance photo fetched from FTP."
+            : "Fabric appearance photo fetched from CAD database.",
+        );
       } else {
-        onNotify("No CAD fabric appearance photo found for this MilRef.");
+        onNotify(
+          photoSource === "ftp"
+            ? "No photo found on FTP for this MilRef."
+            : "No CAD fabric appearance photo found for this MilRef.",
+        );
       }
     } catch (cadErr) {
-      setError(cadErr instanceof Error ? cadErr.message : "Failed to fetch photo from CAD.");
+      setError(cadErr instanceof Error ? cadErr.message : "Failed to fetch product photo.");
     } finally {
       setCadPhotoLoading(false);
     }
@@ -531,15 +531,26 @@ export default function DppPageSettingsDrawer({
                       onChange={handlePhotoChange}
                       className="sr-only"
                     />
+                    <select
+                      value={photoSource}
+                      onChange={(event) => setPhotoSource(event.target.value as "db" | "ftp" | "")}
+                      disabled={cadPhotoLoading || photoLoading}
+                      aria-label="Product photo data source"
+                      className="h-11 rounded-lg border border-[#d8dfcf] bg-white px-2 text-xs font-semibold text-ink outline-none transition focus:border-forest focus:ring-4 focus:ring-[#174f3a]/10 sm:h-9 sm:text-[11px]"
+                    >
+                      <option value="">Data source…</option>
+                      <option value="db">CAD database</option>
+                      <option value="ftp">FTP</option>
+                    </select>
                     <button
                       type="button"
                       onClick={handleFetchCadPhoto}
-                      disabled={cadPhotoLoading || photoLoading}
-                      title="Fetch product fabric appearance photo directly from CAD database"
+                      disabled={cadPhotoLoading || photoLoading || !photoSource}
+                      title="Fetch product fabric appearance photo from the selected data source"
                       className="inline-flex h-11 items-center sm:h-9 gap-1.5 rounded-lg border border-[#3b7c62] bg-[#f0f6f2] px-3 text-xs sm:text-[11px] font-extrabold text-forest transition hover:bg-[#e2ede6] disabled:opacity-60"
                     >
                       {cadPhotoLoading ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
-                      Fetch from CAD
+                      Fetch photo
                     </button>
                     {photoData && (
                       <button
@@ -728,7 +739,7 @@ export default function DppPageSettingsDrawer({
 
               {traceabilityAvailable && mappedNodeCount === 0 && (
                 <div className="rounded-xl border border-[#e8d9b0] bg-[#faf3d8] px-4 py-3 text-xs font-medium leading-5 text-[#6b5722]">
-                  Open Map DPP Journey and click Save draft to enable publishing. Journey stages are derived from ERP roles.
+                  Open Map DPP Journey and confirm the mapping to enable publishing. Journey stages are derived from ERP roles.
                 </div>
               )}
 

@@ -36,11 +36,13 @@ const NODE_QUERY = `SELECT
   N.输入批号, N.输出批号, N.数量, N.单位, N.是否直接供应商, N.上游序号,
   文件数 = (SELECT COUNT(*) FROM [T_溯源_节点文件表] F
             WHERE F.NodeID = N.ID AND F.删除标志 = 0),
-  缺失数 = (SELECT COUNT(*) FROM [T_溯源_角色必填文件] R
-            WHERE R.角色 = N.角色 AND R.删除标志 = 0
+  缺失数 = CASE WHEN N.角色 = N'Other' THEN 0 ELSE (
+            SELECT COUNT(*) FROM [T_溯源_文件类型配置] R
+            WHERE R.删除标志 = 0
+              AND R.文件类型 <> N'Other'
               AND NOT EXISTS (SELECT 1 FROM [T_溯源_节点文件表] F
                               WHERE F.NodeID = N.ID AND F.删除标志 = 0
-                                AND F.审核状态 <> N'Rejected' AND F.文件类型 = R.文件类型))
+                                AND F.审核状态 <> N'Rejected' AND F.文件类型 = R.文件类型)) END
 FROM [T_溯源_流程节点表] N
 WHERE N.MainID = @MainID
   AND N.删除标志 = 0

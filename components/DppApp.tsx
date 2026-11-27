@@ -89,7 +89,13 @@ function ActorCard({ actor }: { actor: DppActor }) {
               <a href={actor.website} target="_blank" rel="noreferrer">{actor.website.replace(/^https?:\/\//, "")}</a>
             </p>
           )}
-          {actor.note && <p className="actor-address">{actor.note}</p>}
+          {actor.note && (
+            <ul className="actor-notes">
+              {actor.note.split(" · ").map((part, index) => (
+                <li key={index}>{part}</li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </div>

@@ -43,6 +43,7 @@ After login, MD users only see projects where `T_溯源_主表.跟单员工号` 
 - Public: `/`, `/login`, `/dpp/:milRef`, `GET /api/dpp/traceability/:milRef`, `GET /api/health`.
 - Requires login: `/cms/*`, `/api/dpp/pages`, `/api/dpp/node-mappings`, `GET /api/dpp/supply-chain/:milRef`.
 - `reviewedBy` for node mappings comes from the session, never from the request body.
+- Node mappings are single-state: a saved mapping means the journey was confirmed and unlocks publishing. The legacy `status` column is written as `mapped` and never read by the app.
 - Run `npm run db:migrate` after adding migrations. Set `AUTH_COOKIE_SECURE=true` once the site is served over HTTPS.
 - Dev uses the local Cloudflare D1 binding in `.wrangler`, which is migrated separately: run `npm run db:migrate:d1` after adding migrations (or when DevTools shows `table ... has no column named ...`).
 

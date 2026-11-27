@@ -1,12 +1,10 @@
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { traceabilityNodeMappings } from "@/db/schema";
-import type { TraceabilityMappingStatus, TraceabilityNodeMapping } from "@/types/traceability";
+import type { TraceabilityNodeMapping } from "@/types/traceability";
 import { DPP_STAGES } from "@/types/traceability";
 import { requestIsSameOrigin, requireApiSession } from "@/lib/auth/session";
 import { filterAllowedKeDanHao, isProjectAllowed, ProjectAccessError } from "@/lib/auth/projectAccess";
-
-const STATUSES: readonly TraceabilityMappingStatus[] = ["draft", "reviewed"];
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -114,7 +112,6 @@ export async function POST(request: Request) {
     const notes = text(payload.notes);
     const reviewedBy = session.email;
     const stage = payload.stage;
-    const status = payload.status ?? "draft";
 
     if (!keDanHao) {
       return Response.json({ error: "keDanHao is required" }, { status: 400 });
@@ -136,10 +133,6 @@ export async function POST(request: Request) {
       return Response.json({ error: `stage must be one of: ${DPP_STAGES.join(", ")}` }, { status: 400 });
     }
 
-    if (!isOneOf(status, STATUSES)) {
-      return Response.json({ error: `status must be one of: ${STATUSES.join(", ")}` }, { status: 400 });
-    }
-
     const mappingKey = [keDanHao, keDanHang, String(nodeId)].join("|");
     const db = await getDb();
 
@@ -154,7 +147,7 @@ export async function POST(request: Request) {
         stage,
         process,
         notes,
-        status,
+        status: "mapped",
         reviewedBy,
       })
       .onConflictDoUpdate({
@@ -164,7 +157,7 @@ export async function POST(request: Request) {
           stage,
           process,
           notes,
-          status,
+          status: "mapped",
           reviewedBy,
           updatedAt: new Date().toISOString(),
         },

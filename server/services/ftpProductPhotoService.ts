@@ -140,22 +140,16 @@ export async function fetchFtpProductPhoto(keDanHao: string, keDanHang: string):
   }
 
   const ftpConfig = await getFtpConfig();
-  const linePadded = keDanHang.padStart(2, "0");
-  const base = `${keDanHao.trim()}${linePadded}`;
+  const patternPadded = keDanHang.length === 1 ? `0${keDanHang.trim()}` : keDanHang.trim();
+  const base = `${keDanHao.trim()}${patternPadded}`;
 
-  // Prioritize lowercase (e.g. b0225101.jpg) then variations
-  const candidates = [
-    `${base.toLowerCase()}.jpg`,
-    `${base.toLowerCase()}_1.jpg`,
-    `${base.toLowerCase()}_2.jpg`,
-    `${base.toLowerCase()}_3.jpg`,
-    `${base.toUpperCase()}.jpg`,
-    `${base.toUpperCase()}_1.jpg`,
-    `${base.toUpperCase()}_2.jpg`,
-    `${base.toUpperCase()}_3.jpg`,
-    `${base.toLowerCase()}.png`,
-    `${base.toUpperCase()}.png`,
-  ];
+  // Matches PKLfops "Inspect CAD Images": try "<mill><pattern>.jpg" then _2.._9,
+  // lowercase prefix first, then uppercase.
+  const prefixes = [base.toLowerCase(), base.toUpperCase()];
+  const candidates = prefixes.flatMap((prefix) => [
+    `${prefix}.jpg`,
+    ...Array.from({ length: 8 }, (_, index) => `${prefix}_${index + 2}.jpg`),
+  ]);
 
   const { found, fileName, buffer } = await downloadFileInSingleSession(
     ftpConfig.host,

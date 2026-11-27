@@ -97,8 +97,6 @@ export const DPP_STAGE_LABELS: Record<DppStage, string> = {
   other: "Other",
 };
 
-export type TraceabilityMappingStatus = "draft" | "reviewed";
-
 export interface TraceabilityNodeMapping {
   id: number;
   mappingKey: string;
@@ -109,7 +107,6 @@ export interface TraceabilityNodeMapping {
   stage: DppStage;
   process: string;
   notes: string;
-  status: TraceabilityMappingStatus;
   reviewedBy: string;
   createdAt: string;
   updatedAt: string;

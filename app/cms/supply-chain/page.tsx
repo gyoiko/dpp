@@ -24,7 +24,7 @@ import TraceabilityMappingDrawer from "@/components/TraceabilityMappingDrawer";
 import { useDialogA11y } from "@/components/useDialogA11y";
 import type { DppPageStatus } from "@/types/dppPage";
 import type { TraceabilityNodeMapping, TraceabilityOption, TraceabilityRecord } from "@/types/traceability";
-import { DPP_STAGE_LABELS, traceabilityNodeMappingKey } from "@/types/traceability";
+import { traceabilityNodeMappingKey } from "@/types/traceability";
 
 const RECENT_SEARCHES_KEY = "dpp-cms-recent-milrefs";
 
@@ -45,23 +45,6 @@ function ReadOnlyField({ label, value }: { label: string; value: string | null }
       <p className="text-xs font-bold uppercase tracking-wider text-muted">{label}</p>
       <p className="mt-1 text-sm font-semibold text-ink">{value || "—"}</p>
     </div>
-  );
-}
-
-function MappingBadge({ mapping }: { mapping: TraceabilityNodeMapping }) {
-  return (
-    <span className="inline-flex flex-wrap items-center gap-1">
-      <span className="rounded-full bg-[#eef4e7] px-2.5 py-1 text-xs font-bold text-forest">
-        {DPP_STAGE_LABELS[mapping.stage]}
-      </span>
-      <span
-        className={`rounded-full px-2.5 py-1 text-xs font-bold ${
-          mapping.status === "reviewed" ? "bg-[#d9eedf] text-[#155b3d]" : "bg-[#f3e8bf] text-[#725d24]"
-        }`}
-      >
-        {mapping.status === "reviewed" ? "Reviewed" : "Draft"}
-      </span>
-    </span>
   );
 }
 
@@ -665,7 +648,13 @@ export default function SupplyChainMappingPage() {
                             </p>
                           </div>
                           <div className="text-right">
-                            {mapping ? <MappingBadge mapping={mapping} /> : <span className="text-xs font-semibold text-muted">Not mapped</span>}
+                            {mapping ? (
+                              <span className="rounded-full bg-[#d9eedf] px-2.5 py-1 text-xs font-bold text-[#155b3d]">
+                                Mapped
+                              </span>
+                            ) : (
+                              <span className="text-xs font-semibold text-muted">Not mapped</span>
+                            )}
                           </div>
 
                           <div className="w-full border-t border-[#eef0e8] pt-2">
@@ -689,9 +678,13 @@ export default function SupplyChainMappingPage() {
                                   <AlertTriangle size={11} />
                                   {missingCount} missing required
                                 </span>
-                              ) : (
+                              ) : documentCount > 0 ? (
                                 <span className="rounded-full bg-[#d9eedf] px-2.5 py-1 text-xs font-bold text-[#155b3d]">
                                   Required documents complete
+                                </span>
+                              ) : (
+                                <span className="rounded-full bg-[#f1f2ec] px-2.5 py-1 text-xs font-bold text-muted">
+                                  No documents
                                 </span>
                               )}
                             </div>
@@ -704,28 +697,12 @@ export default function SupplyChainMappingPage() {
                                   </p>
                                 ) : (
                                   nodeDocuments.map((document) => (
-                                    <div
-                                      key={document.id}
-                                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#f8f9f3] px-3 py-2"
-                                    >
-                                      <div className="min-w-0">
-                                        <p className="text-xs font-bold text-ink">
-                                          {document.documentType ?? "Document"}
-                                          {document.typeDescription ? ` · ${document.typeDescription}` : ""}
-                                        </p>
-                                        <p className="truncate text-xs text-muted">{document.fileName ?? "—"}</p>
-                                      </div>
-                                      <span
-                                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                                          document.reviewStatus === "Approved"
-                                            ? "bg-[#d9eedf] text-[#155b3d]"
-                                            : document.reviewStatus === "Rejected"
-                                              ? "bg-[#f4ded6] text-[#8a4b3a]"
-                                              : "bg-[#f3e8bf] text-[#725d24]"
-                                        }`}
-                                      >
-                                        {document.reviewStatus ?? "—"}
-                                      </span>
+                                    <div key={document.id} className="min-w-0 rounded-lg bg-[#f8f9f3] px-3 py-2">
+                                      <p className="text-xs font-bold text-ink">
+                                        {document.documentType ?? "Document"}
+                                        {document.typeDescription ? ` · ${document.typeDescription}` : ""}
+                                      </p>
+                                      <p className="truncate text-xs text-muted">{document.fileName ?? "—"}</p>
                                     </div>
                                   ))
                                 )}

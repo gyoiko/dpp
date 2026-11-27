@@ -59,6 +59,7 @@ export const traceabilityNodeMappings = sqliteTable(
     stage: text("stage").notNull(),
     process: text("process").notNull().default(""),
     notes: text("notes").notNull().default(""),
+    // Legacy column kept so existing D1 databases need no migration; the app writes "mapped" and never reads it.
     status: text("status").notNull().default("draft"),
     reviewedBy: text("reviewed_by").notNull().default(""),
     createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),

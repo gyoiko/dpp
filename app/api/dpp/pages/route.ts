@@ -241,7 +241,7 @@ export async function POST(request: Request) {
 
       if (mappedNodes.length === 0) {
         return Response.json(
-          { error: "Cannot publish: map at least one journey node to a DPP stage first." },
+          { error: "Cannot publish: confirm at least one journey node mapping first (Map DPP Journey)." },
           { status: 400 },
         );
       }

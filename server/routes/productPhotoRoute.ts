@@ -6,9 +6,15 @@ const productPhotoRouter = Router();
 
 productPhotoRouter.get("/dpp/cad-photo/:milRef", async (request, response) => {
   const milRef = request.params.milRef ?? "";
+  const source = String(request.query.source ?? "").trim().toLowerCase();
+
+  if (source !== "db" && source !== "ftp") {
+    response.status(400).json({ error: "source must be 'db' or 'ftp'", found: false });
+    return;
+  }
 
   try {
-    const result = await fetchCadProductPhoto(milRef);
+    const result = await fetchCadProductPhoto(milRef, source);
     response.json(result);
   } catch (error) {
     if (error instanceof MilRefError) {
