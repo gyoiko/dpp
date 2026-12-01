@@ -24,7 +24,7 @@ import TraceabilityMappingDrawer from "@/components/TraceabilityMappingDrawer";
 import { useDialogA11y } from "@/components/useDialogA11y";
 import type { DppPageStatus } from "@/types/dppPage";
 import type { TraceabilityNodeMapping, TraceabilityOption, TraceabilityRecord } from "@/types/traceability";
-import { traceabilityNodeMappingKey } from "@/types/traceability";
+import { evaluateTraceabilityGate, traceabilityGateMessage, traceabilityNodeMappingKey } from "@/types/traceability";
 
 const RECENT_SEARCHES_KEY = "dpp-cms-recent-milrefs";
 
@@ -321,6 +321,7 @@ export default function SupplyChainMappingPage() {
     (option) => option.keDanHang === selectedLine && (option.shipmentSerial ?? "") === selectedShipment,
   );
   const searchBusy = traceabilityLoading || optionsLoading;
+  const traceabilityGate = evaluateTraceabilityGate(traceability);
 
   return (
     <main className="min-h-screen bg-canvas px-4 py-8 text-ink sm:px-6 lg:px-8">
@@ -522,7 +523,13 @@ export default function SupplyChainMappingPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setMappingOpen(true)}
+                  onClick={() => {
+                    if (!traceabilityGate.allowed) {
+                      notify(traceabilityGateMessage(traceabilityGate));
+                      return;
+                    }
+                    setMappingOpen(true);
+                  }}
                   disabled={!traceability || traceability.nodes.length === 0}
                   className="inline-flex h-11 items-center sm:h-9 gap-2 rounded-lg bg-forest px-4 text-xs font-bold text-white transition hover:bg-[#123e2d] disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -582,6 +589,14 @@ export default function SupplyChainMappingPage() {
               </div>
             ) : (
               <>
+                {!traceabilityGate.allowed && (
+                  <div
+                    role="alert"
+                    className="mt-4 rounded-xl border border-[#e8d9b0] bg-[#faf3d8] px-4 py-3 text-xs font-medium leading-5 text-[#6b5722]"
+                  >
+                    {traceabilityGateMessage(traceabilityGate)}
+                  </div>
+                )}
                 <div className="mt-4 grid grid-cols-2 gap-4 rounded-xl border border-[#e2e7d8] bg-[#f6f8ef] p-4 sm:grid-cols-3">
                   <ReadOnlyField label="Mill No" value={traceability.header?.millNo ?? null} />
                   <ReadOnlyField label="Order line" value={traceability.header?.orderLine ?? null} />
@@ -624,6 +639,8 @@ export default function SupplyChainMappingPage() {
                       const nodeDocuments = traceability.documents.filter((document) => document.nodeId === node.id);
                       const documentCount = node.documentCount ?? nodeDocuments.length;
                       const missingCount = node.missingDocumentCount ?? null;
+                      // [ADDED | 2026-12-01 09:23 | Author: nafiis] - Daftar tipe dokumen wajib yang belum di-upload
+                      const missingDocuments = node.missingDocuments ?? [];
                       const documentsOpen = expandedNodeId === node.id;
 
                       return (
@@ -688,6 +705,18 @@ export default function SupplyChainMappingPage() {
                                 </span>
                               )}
                             </div>
+
+                            {/* [MODIFIED | 2026-12-01 09:30 | Author: nafiis] - Daftar dokumen kurang tampil langsung tanpa perlu expand panel */}
+                            {missingDocuments.length > 0 && (
+                              <div className="mt-2 rounded-lg border border-[#e8c5ad] bg-[#f4ded6] px-3 py-2">
+                                <p className="text-xs font-bold text-[#8a4b3a]">Missing required documents</p>
+                                <ul className="mt-1 list-disc pl-4 text-[11px] text-[#8a4b3a]">
+                                  {missingDocuments.map((documentType) => (
+                                    <li key={documentType}>{documentType}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
 
                             {documentsOpen && (
                               <div className="mt-2 space-y-1">

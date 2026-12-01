@@ -12,7 +12,8 @@ import {
   parseVisibleCertifications,
 } from "@/data/certifications";
 import type { DppPage, DppPageStatus } from "@/types/dppPage";
-import type { TraceabilityFibre, TraceabilityRecord } from "@/types/traceability";
+import type { TraceabilityFibre, TraceabilityGate, TraceabilityRecord } from "@/types/traceability";
+import { evaluateTraceabilityGate, traceabilityGateMessage } from "@/types/traceability";
 
 const fieldClass =
   "h-11 w-full rounded-lg border border-[#d8dfcf] bg-white px-3 text-base font-medium outline-none transition focus:border-forest focus:ring-4 focus:ring-[#174f3a]/10 sm:h-10 sm:text-sm";
@@ -84,13 +85,19 @@ export default function DppPageSettingsDrawer({
   const [customFiberComposition, setCustomFiberComposition] = useState("");
   const [customTraceabilityScope, setCustomTraceabilityScope] = useState("");
   const [traceabilityAvailable, setTraceabilityAvailable] = useState(false);
+  const [traceabilityGate, setTraceabilityGate] = useState<TraceabilityGate>({
+    submitted: false,
+    documentsComplete: false,
+    missingDocumentCount: 0,
+    allowed: false,
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedPage, setSavedPage] = useState<DppPage | null>(null);
   const [dirty, setDirty] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
 
-  const canPublish = traceabilityAvailable && mappedNodeCount > 0;
+  const canPublish = traceabilityAvailable && mappedNodeCount > 0 && traceabilityGate.allowed;
   const publishBlocked = status === "published" && !canPublish;
   const compositionTotal = fibres.reduce((sum, fibre) => sum + (fibre.percentage ?? 0), 0);
 
@@ -129,6 +136,8 @@ export default function DppPageSettingsDrawer({
 
         setTraceabilityAvailable(Boolean(record));
         setFibres(record?.fibres ?? []);
+        const gate = evaluateTraceabilityGate(record);
+        setTraceabilityGate(gate);
 
         const initialPhoto = payload.page?.photoData ?? null;
 
@@ -141,7 +150,7 @@ export default function DppPageSettingsDrawer({
           setVisibleCertifications(
             parseVisibleCertifications(payload.page.visibleCertifications) ?? DPP_CERTIFICATION_IDS,
           );
-          setStatus(payload.page.status);
+          setStatus(payload.page.status === "published" && !gate.allowed ? "draft" : payload.page.status);
           if (payload.page.customFields) {
             try {
               const cf = typeof payload.page.customFields === "string" 
@@ -740,6 +749,12 @@ export default function DppPageSettingsDrawer({
               {traceabilityAvailable && mappedNodeCount === 0 && (
                 <div className="rounded-xl border border-[#e8d9b0] bg-[#faf3d8] px-4 py-3 text-xs font-medium leading-5 text-[#6b5722]">
                   Open Map DPP Journey and confirm the mapping to enable publishing. Journey stages are derived from ERP roles.
+                </div>
+              )}
+
+              {traceabilityAvailable && !traceabilityGate.allowed && (
+                <div className="rounded-xl border border-[#e8d9b0] bg-[#faf3d8] px-4 py-3 text-xs font-medium leading-5 text-[#6b5722]">
+                  {traceabilityGateMessage(traceabilityGate)}
                 </div>
               )}
 

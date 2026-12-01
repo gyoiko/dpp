@@ -4,8 +4,11 @@ import { serialiseCompositionNotes } from "@/data/compositionNotes";
 import { serialiseVisibleCertifications } from "@/data/certifications";
 import { dppPages, traceabilityNodeMappings } from "@/db/schema";
 import type { DppPage, DppPageStatus } from "@/types/dppPage";
+import type { TraceabilityRecord } from "@/types/traceability";
+import { evaluateTraceabilityGate, traceabilityGateMessage } from "@/types/traceability";
 import { filterAllowedKeDanHao, isProjectAllowed, ProjectAccessError } from "@/lib/auth/projectAccess";
 import { requestIsSameOrigin, requireApiSession } from "@/lib/auth/session";
+import { downgradePublishedPageIfGateFails } from "@/lib/dpp/publication";
 
 const STATUSES: readonly DppPageStatus[] = ["draft", "published"];
 const MAX_PHOTO_DATA_LENGTH = 1_500_000;
@@ -87,7 +90,13 @@ export async function GET(request: Request) {
       }
 
       const [page] = await db.select().from(dppPages).where(eq(dppPages.milRef, parsed.milRef)).limit(1);
-      return Response.json({ page: page ?? null });
+
+      if (!page) {
+        return Response.json({ page: null });
+      }
+
+      const checkedPage = await downgradePublishedPageIfGateFails(page);
+      return Response.json({ page: checkedPage });
     }
 
     const pages = await db
@@ -226,6 +235,13 @@ export async function POST(request: Request) {
           { error: "Cannot verify traceability data from the ERP API." },
           { status: 502 },
         );
+      }
+
+      const traceabilityRecord = (await traceabilityResponse.json()) as TraceabilityRecord;
+      const gate = evaluateTraceabilityGate(traceabilityRecord);
+
+      if (!gate.allowed) {
+        return Response.json({ error: traceabilityGateMessage(gate) }, { status: 400 });
       }
 
       const mappedNodes = await db

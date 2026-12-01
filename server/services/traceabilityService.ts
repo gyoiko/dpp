@@ -36,13 +36,22 @@ const NODE_QUERY = `SELECT
   N.输入批号, N.输出批号, N.数量, N.单位, N.是否直接供应商, N.上游序号,
   文件数 = (SELECT COUNT(*) FROM [T_溯源_节点文件表] F
             WHERE F.NodeID = N.ID AND F.删除标志 = 0),
-  缺失数 = CASE WHEN N.角色 = N'Other' THEN 0 ELSE (
-            SELECT COUNT(*) FROM [T_溯源_文件类型配置] R
-            WHERE R.删除标志 = 0
-              AND R.文件类型 <> N'Other'
+  -- [MODIFIED | 2026-12-01 09:06 | Author: nafiis] - Selaraskan 缺失数 dengan P_溯源_节点查询: pakai T_溯源_角色必填文件 per role (7 doc/role, termasuk Other), bukan T_溯源_文件类型配置 global
+  缺失数 = (SELECT COUNT(*) FROM [T_溯源_角色必填文件] R
+            WHERE R.角色 = N.角色
+              AND R.删除标志 = 0
               AND NOT EXISTS (SELECT 1 FROM [T_溯源_节点文件表] F
                               WHERE F.NodeID = N.ID AND F.删除标志 = 0
-                                AND F.审核状态 <> N'Rejected' AND F.文件类型 = R.文件类型)) END
+                                AND F.审核状态 <> N'Rejected' AND F.文件类型 = R.文件类型)),
+  -- [ADDED | 2026-12-01 09:23 | Author: nafiis] - Daftar tipe dokumen wajib yang belum di-upload per node (sumber sama: T_溯源_角色必填文件)
+  缺失文件 = STUFF((SELECT N', ' + R.文件类型
+                   FROM [T_溯源_角色必填文件] R
+                   WHERE R.角色 = N.角色
+                     AND R.删除标志 = 0
+                     AND NOT EXISTS (SELECT 1 FROM [T_溯源_节点文件表] F
+                                     WHERE F.NodeID = N.ID AND F.删除标志 = 0
+                                       AND F.审核状态 <> N'Rejected' AND F.文件类型 = R.文件类型)
+                   FOR XML PATH(N'')), 1, 2, N'')
 FROM [T_溯源_流程节点表] N
 WHERE N.MainID = @MainID
   AND N.删除标志 = 0
@@ -67,6 +76,20 @@ function parseSeqNumbers(value: unknown): number[] {
     .split(/[,\s]+/)
     .map((part) => Number(part))
     .filter((part) => Number.isInteger(part));
+}
+
+// [ADDED | 2026-12-01 09:23 | Author: nafiis] - Parse daftar dokumen kurang yang digabung dengan ", " di SQL
+function parseDocumentList(value: unknown): string[] {
+  const text = toText(value);
+
+  if (!text) {
+    return [];
+  }
+
+  return text
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
 }
 
 function mapHeader(row: Record<string, unknown>): TraceabilityHeader {
@@ -115,6 +138,7 @@ function mapNode(row: Record<string, unknown>): TraceabilityNode {
     upstreamSeqNos: parseSeqNumbers(row["上游序号"]),
     documentCount: toNumber(row["文件数"]),
     missingDocumentCount: toNumber(row["缺失数"]),
+    missingDocuments: parseDocumentList(row["缺失文件"]),
   };
 }
 

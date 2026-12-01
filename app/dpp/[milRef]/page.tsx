@@ -5,6 +5,8 @@ import DppApp from "@/components/DppApp";
 import { buildTraceabilityProduct } from "@/data/buildTraceabilityProduct";
 import type { DppPage } from "@/types/dppPage";
 import type { TraceabilityNodeMapping, TraceabilityRecord } from "@/types/traceability";
+import { evaluateTraceabilityGate } from "@/types/traceability";
+import { fetchTraceabilityForMilRef } from "@/lib/dpp/publication";
 
 export const dynamic = "force-dynamic";
 
@@ -35,25 +37,26 @@ export default async function PublicDppPage({ params }: { params: Promise<{ milR
     page = found ? (found as DppPage) : null;
 
     if (page && page.status === "published") {
-      const apiBase = (process.env.DPP_API_BASE_URL ?? "http://localhost:4000").replace(/\/$/, "");
-      const response = await fetch(`${apiBase}/api/dpp/traceability/${encodeURIComponent(decodedMilRef)}`, {
-        cache: "no-store",
-      });
+      const fetched = await fetchTraceabilityForMilRef(decodedMilRef);
 
-      if (response.status === 404) {
+      if (!fetched) {
         unavailableReason = "not-found";
-      } else if (!response.ok) {
-        throw new Error("Traceability data is unavailable.");
+      } else if (!evaluateTraceabilityGate(fetched).allowed) {
+        await db
+          .update(dppPages)
+          .set({ status: "draft", publishedAt: null, updatedAt: new Date().toISOString() })
+          .where(eq(dppPages.id, page.id));
+        page = { ...page, status: "draft", publishedAt: null };
       } else {
-        record = (await response.json()) as TraceabilityRecord;
+        record = fetched;
 
         const rows = await db
           .select()
           .from(traceabilityNodeMappings)
           .where(
             and(
-              eq(traceabilityNodeMappings.keDanHao, record.keDanHao),
-              eq(traceabilityNodeMappings.keDanHang, record.keDanHang),
+              eq(traceabilityNodeMappings.keDanHao, fetched.keDanHao),
+              eq(traceabilityNodeMappings.keDanHang, fetched.keDanHang),
             ),
           );
 

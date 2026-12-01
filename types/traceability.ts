@@ -49,6 +49,8 @@ export interface TraceabilityNode {
   upstreamSeqNos: number[];
   documentCount?: number | null;
   missingDocumentCount?: number | null;
+  // [ADDED | 2026-12-01 09:23 | Author: nafiis] - Daftar tipe dokumen wajib yang belum di-upload per node
+  missingDocuments?: string[] | null;
 }
 
 export interface TraceabilityDocument {
@@ -128,4 +130,59 @@ export interface TraceabilityRecord {
 
 export interface TraceabilityErrorResponse {
   error: string;
+}
+
+export const SUBMITTED_STATUS = "Submitted";
+
+export function isTraceabilitySubmitted(record: TraceabilityRecord | null | undefined): boolean {
+  const status = (record?.header?.status ?? "").trim();
+  return status.toLowerCase() === SUBMITTED_STATUS.toLowerCase();
+}
+
+export function countMissingRequiredDocuments(record: TraceabilityRecord | null | undefined): number {
+  let total = 0;
+
+  for (const node of record?.nodes ?? []) {
+    if ((node.role ?? "").trim().toLowerCase() === "other") {
+      continue;
+    }
+
+    const missing = node.missingDocumentCount ?? 0;
+    if (missing > 0) {
+      total += missing;
+    }
+  }
+
+  return total;
+}
+
+export interface TraceabilityGate {
+  submitted: boolean;
+  documentsComplete: boolean;
+  missingDocumentCount: number;
+  allowed: boolean;
+}
+
+export function evaluateTraceabilityGate(record: TraceabilityRecord | null | undefined): TraceabilityGate {
+  const submitted = isTraceabilitySubmitted(record);
+  const missingDocumentCount = countMissingRequiredDocuments(record);
+
+  return {
+    submitted,
+    documentsComplete: missingDocumentCount === 0,
+    missingDocumentCount,
+    allowed: submitted && missingDocumentCount === 0,
+  };
+}
+
+export function traceabilityGateMessage(gate: TraceabilityGate): string {
+  if (!gate.submitted) {
+    return "Lengkapi doc TNT: status MilRef belum Submitted. Semua dokumen wajib harus lengkap dan status harus Submitted sebelum melakukan Map DPP Journey.";
+  }
+
+  if (!gate.documentsComplete) {
+    return `Lengkapi doc TNT: masih ada ${gate.missingDocumentCount} dokumen wajib yang belum lengkap.`;
+  }
+
+  return "";
 }

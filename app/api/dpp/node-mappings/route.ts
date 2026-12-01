@@ -1,8 +1,12 @@
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { traceabilityNodeMappings } from "@/db/schema";
-import type { TraceabilityNodeMapping } from "@/types/traceability";
-import { DPP_STAGES } from "@/types/traceability";
+import type { TraceabilityNodeMapping, TraceabilityRecord } from "@/types/traceability";
+import {
+  DPP_STAGES,
+  evaluateTraceabilityGate,
+  traceabilityGateMessage,
+} from "@/types/traceability";
 import { requestIsSameOrigin, requireApiSession } from "@/lib/auth/session";
 import { filterAllowedKeDanHao, isProjectAllowed, ProjectAccessError } from "@/lib/auth/projectAccess";
 
@@ -108,7 +112,7 @@ export async function POST(request: Request) {
     const keDanHang = text(payload.keDanHang);
     const nodeId = Number(payload.nodeId);
     const nodeSeqNo = payload.nodeSeqNo === null || payload.nodeSeqNo === undefined ? null : Number(payload.nodeSeqNo);
-    const process = text(payload.process);
+    const processLabel = text(payload.process);
     const notes = text(payload.notes);
     const reviewedBy = session.email;
     const stage = payload.stage;
@@ -133,6 +137,48 @@ export async function POST(request: Request) {
       return Response.json({ error: `stage must be one of: ${DPP_STAGES.join(", ")}` }, { status: 400 });
     }
 
+    const milRefInput = text(payload.milRef);
+    const milRef = milRefInput || `${keDanHao}-${keDanHang}`;
+    const [refKeDanHao, refKeDanHang] = milRef.split("-");
+
+    if (refKeDanHao !== keDanHao || (refKeDanHang ?? "1") !== keDanHang) {
+      return Response.json({ error: "milRef does not match keDanHao/keDanHang" }, { status: 400 });
+    }
+
+    const apiBase = (process.env.DPP_API_BASE_URL ?? "http://localhost:4000").replace(/\/$/, "");
+    let gateRecord: TraceabilityRecord | null = null;
+
+    try {
+      const traceabilityResponse = await fetch(
+        `${apiBase}/api/dpp/traceability/${encodeURIComponent(milRef)}`,
+        { cache: "no-store" },
+      );
+
+      if (traceabilityResponse.status === 404) {
+        return Response.json(
+          { error: "Cannot map: no traceability data found for this MilRef." },
+          { status: 400 },
+        );
+      }
+
+      if (!traceabilityResponse.ok) {
+        return Response.json({ error: "Cannot verify traceability data from the ERP API." }, { status: 502 });
+      }
+
+      gateRecord = (await traceabilityResponse.json()) as TraceabilityRecord;
+    } catch {
+      return Response.json(
+        { error: "Cannot verify traceability data. Make sure the ERP API is running." },
+        { status: 502 },
+      );
+    }
+
+    const gate = evaluateTraceabilityGate(gateRecord);
+
+    if (!gate.allowed) {
+      return Response.json({ error: traceabilityGateMessage(gate) }, { status: 400 });
+    }
+
     const mappingKey = [keDanHao, keDanHang, String(nodeId)].join("|");
     const db = await getDb();
 
@@ -145,7 +191,7 @@ export async function POST(request: Request) {
         nodeId,
         nodeSeqNo: Number.isInteger(nodeSeqNo) ? nodeSeqNo : null,
         stage,
-        process,
+        process: processLabel,
         notes,
         status: "mapped",
         reviewedBy,
@@ -155,7 +201,7 @@ export async function POST(request: Request) {
         set: {
           nodeSeqNo: Number.isInteger(nodeSeqNo) ? nodeSeqNo : null,
           stage,
-          process,
+          process: processLabel,
           notes,
           status: "mapped",
           reviewedBy,

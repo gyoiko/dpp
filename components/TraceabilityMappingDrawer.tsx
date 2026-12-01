@@ -8,7 +8,7 @@ import type {
   TraceabilityNodeMapping,
   TraceabilityRecord,
 } from "@/types/traceability";
-import { DPP_STAGE_LABELS, traceabilityNodeMappingKey } from "@/types/traceability";
+import { DPP_STAGE_LABELS, evaluateTraceabilityGate, traceabilityGateMessage, traceabilityNodeMappingKey } from "@/types/traceability";
 import TraceabilityWorkflowPreview from "@/components/TraceabilityWorkflowPreview";
 import { useDialogA11y } from "@/components/useDialogA11y";
 
@@ -93,6 +93,7 @@ export default function TraceabilityMappingDrawer({
   onSaved,
 }: TraceabilityMappingDrawerProps) {
   const views = useMemo(() => buildViews(record, existing), [record, existing]);
+  const gate = evaluateTraceabilityGate(record);
   const [saving, setSaving] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,6 +101,11 @@ export default function TraceabilityMappingDrawer({
   const dialogRef = useDialogA11y<HTMLElement>({ open: !previewOpen, onEscape: onClose });
 
   async function confirmMapping() {
+    if (!gate.allowed) {
+      setError(traceabilityGateMessage(gate));
+      return;
+    }
+
     const mappedNodes = record.nodes.filter((node) => views[node.id]?.stage);
 
     if (mappedNodes.length === 0) {
@@ -119,6 +125,7 @@ export default function TraceabilityMappingDrawer({
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
+              milRef: record.milRef,
               keDanHao: record.keDanHao,
               keDanHang: record.keDanHang,
               nodeId: node.id,
@@ -182,6 +189,11 @@ export default function TraceabilityMappingDrawer({
         </header>
 
         <div className="flex-1 space-y-4 px-6 py-5">
+          {!gate.allowed && (
+            <div role="alert" className="rounded-xl border border-[#e8d9b0] bg-[#faf3d8] px-4 py-3 text-sm font-medium text-[#6b5722]">
+              {traceabilityGateMessage(gate)}
+            </div>
+          )}
           {record.nodes.map((node) => {
             const view = views[node.id] ?? { stage: "", process: "", notes: "" };
             const key = traceabilityNodeMappingKey(record.keDanHao, record.keDanHang, node.id);
