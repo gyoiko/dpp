@@ -71,6 +71,7 @@ export interface TraceabilityDocument {
   reviewTime: string | null;
 }
 
+// [MODIFIED | 2026-12-02 13:53 | Author: Nafiis Abyan] - Tambah stage vendor agar ke-11 role ERP ter-cover
 export const DPP_STAGES = [
   "farm",
   "ginner",
@@ -80,6 +81,7 @@ export const DPP_STAGES = [
   "fabric",
   "dyeing",
   "garment",
+  "vendor",
   "customer",
   "other",
 ] as const;
@@ -95,6 +97,7 @@ export const DPP_STAGE_LABELS: Record<DppStage, string> = {
   fabric: "Weaver / Knitter",
   dyeing: "Dyeing & Finishing",
   garment: "Garment Manufacturer",
+  vendor: "Vendor",
   customer: "Customer",
   other: "Other",
 };

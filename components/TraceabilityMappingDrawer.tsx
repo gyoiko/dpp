@@ -35,8 +35,11 @@ const ROLE_STAGE_MAP: Record<string, DppStage> = {
   "dyeing & finishing": "dyeing",
   "dyeing / finishing": "dyeing",
   dyeing: "dyeing",
+// [MODIFIED | 2026-12-02 13:53 | Author: Nafiis Abyan] - Tambah auto-mapping untuk role Vendor dan Sewing
   "garment manufacturer": "garment",
   garment: "garment",
+  sewing: "garment",
+  vendor: "vendor",
   customer: "customer",
   other: "other",
 };
